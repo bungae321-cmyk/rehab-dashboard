@@ -14,9 +14,15 @@ CATEGORY_COLORS = {
     "기타": "#9c9c9c",
 }
 SERIES_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]
-VOLUME_COLOR = "#257de0"
-PAIN_COLOR = "#f47230"
-GRID_COLOR = "#ececec"
+VOLUME_COLOR = "#3B5BDB"
+VOLUME_SOFT = "#C5CFF3"   # 강조하지 않는 막대
+PAIN_COLOR = "#E03E52"    # 통증과 통증이 급등한 주는 빨간색
+GRID_COLOR = "#EEF0F3"
+TEXT_COLOR = "#6B7280"
+FONT = "Pretendard, -apple-system, sans-serif"
+
+# 차트 위 도구 막대를 숨겨 깔끔하게 (app.py에서 st.plotly_chart(config=CHART_CONFIG))
+CHART_CONFIG = {"displayModeBar": False}
 
 
 def _base_layout(fig, height):
@@ -27,16 +33,24 @@ def _base_layout(fig, height):
         margin={"t": 30, "b": 10, "l": 10, "r": 10},
         hovermode="x unified",
         legend={"orientation": "h", "y": 1.08, "x": 0, "title": None},
-        bargap=0.25,
-        font={"size": 13},
+        bargap=0.3,
+        font={"size": 13, "family": FONT, "color": TEXT_COLOR},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        hoverlabel={"bgcolor": "white", "bordercolor": "#E6E8EC",
+                    "font": {"family": FONT, "color": "#111827", "size": 13}},
     )
-    fig.update_xaxes(showgrid=False)
-    fig.update_yaxes(gridcolor=GRID_COLOR, zeroline=False)
+    fig.update_xaxes(showgrid=False, showline=False)
+    fig.update_yaxes(gridcolor=GRID_COLOR, zeroline=False, showline=False)
     return fig
 
 
-def weekly_trend_chart(weekly):
-    """주별 운동량(막대)과 평균 통증(선)을 같은 날짜 축의 위아래 차트로 보여준다."""
+def weekly_trend_chart(weekly, highlight_weeks=()):
+    """주별 운동량(막대)과 평균 통증(선)을 같은 날짜 축의 위아래 차트로 보여준다.
+    highlight_weeks에 있는 주(통증이 급등한 주)는 빨간 막대로 강조한다."""
+    highlight = set(highlight_weeks)
+    bar_colors = [PAIN_COLOR if w in highlight else (VOLUME_SOFT if highlight else VOLUME_COLOR)
+                  for w in weekly["week"]]
     fig = make_subplots(
         rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.12,
         subplot_titles=("주별 운동량 (회)", "주별 평균 통증 (0~10점)"),
@@ -44,7 +58,7 @@ def weekly_trend_chart(weekly):
     fig.add_trace(
         go.Bar(
             x=weekly["week"], y=weekly["volume"], name="운동량",
-            marker={"color": VOLUME_COLOR, "cornerradius": 4},
+            marker={"color": bar_colors, "cornerradius": 4},
             customdata=weekly["days"],
             hovertemplate="%{y:,}회 (%{customdata}일 운동)<extra>운동량</extra>",
         ),
@@ -54,7 +68,7 @@ def weekly_trend_chart(weekly):
         go.Scatter(
             x=weekly["week"], y=weekly["pain"], name="평균 통증",
             mode="lines+markers",
-            line={"color": PAIN_COLOR, "width": 2},
+            line={"color": PAIN_COLOR, "width": 2.5},
             marker={"size": 8, "line": {"color": "white", "width": 2}},
             hovertemplate="%{y}점<extra>평균 통증</extra>",
         ),
@@ -63,8 +77,10 @@ def weekly_trend_chart(weekly):
     _base_layout(fig, 460)
     fig.update_layout(showlegend=False)
     fig.update_yaxes(range=[0, 10], dtick=2, row=2, col=1)
-    fig.update_xaxes(tickformat="%m/%d", row=2, col=1)
-    fig.update_annotations(font={"size": 13}, x=0, xanchor="left")
+    # 눈금을 실제 주 시작일(월요일)에 맞춤. 주가 많으면 몇 주씩 건너뛰어 표시
+    step = max(1, -(-len(weekly) // 10))
+    fig.update_xaxes(tickvals=list(weekly["week"])[::step], tickformat="%m/%d", row=2, col=1)
+    fig.update_annotations(font={"size": 14, "color": "#374151"}, x=0, xanchor="left")
     return fig
 
 
@@ -106,7 +122,7 @@ def category_donut_chart(category_df):
             hovertemplate="%{label}: %{value:,}회 (%{percent})<extra></extra>",
         )
     )
-    _base_layout(fig, 320)
+    _base_layout(fig, 380)
     fig.update_layout(showlegend=False, hovermode="closest")
     return fig
 

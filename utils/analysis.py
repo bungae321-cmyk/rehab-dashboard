@@ -82,3 +82,21 @@ def exercise_summary(df):
 def session_by_exercise(df):
     """행=날짜, 열=운동인 1회 운동량(세트×횟수) 표. 안 한 날은 비워 둔다(0이 아님)."""
     return df.pivot_table(index="date", columns="exercise", values="volume", aggfunc="sum")
+
+
+PAIN_JUMP = 1.0  # 전주보다 평균 통증이 이만큼(점) 이상 오르면 '주의 신호'로 표시
+
+
+def week_label(week_start):
+    """주 시작일(월요일)을 '11/16~11/22' 형태로 바꾼다."""
+    end = week_start + pd.Timedelta(days=6)
+    return f"{week_start:%m/%d}~{end:%m/%d}"
+
+
+def pain_jump_weeks(weeks):
+    """전주보다 평균 통증이 PAIN_JUMP점 이상 오른 주를 찾는다. AI에 맡기지 않고 코드로 계산."""
+    prev = weeks.shift(1)
+    jump = weeks[(weeks["pain"] - prev["pain"]) >= PAIN_JUMP].copy()
+    jump["prev_pain"] = prev.loc[jump.index, "pain"]
+    jump["prev_volume"] = prev.loc[jump.index, "volume"].astype(int)
+    return jump

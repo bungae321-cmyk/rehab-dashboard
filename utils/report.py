@@ -3,7 +3,6 @@
 from google import genai
 from google.genai import errors as gemini_errors
 from google.genai import types as gemini_types
-import pandas as pd
 from openai import (
     APIConnectionError,
     AuthenticationError,
@@ -13,9 +12,12 @@ from openai import (
 )
 
 from utils.analysis import (
+    PAIN_JUMP,
     category_summary,
     exercise_summary,
     monthly_summary,
+    pain_jump_weeks,
+    week_label,
     weekly_summary,
 )
 
@@ -24,9 +26,8 @@ GEMINI_MODEL = "gemini-3.5-flash-lite"  # 빠른 응답(약 3초). 2.5 계열은
 
 PROVIDER_NAMES = {"gemini": "Google Gemini (무료)", "openai": "OpenAI GPT"}
 
-PAIN_JUMP = 1.0  # 전주보다 평균 통증이 이만큼(점) 이상 오르면 '주의 신호'로 표시
-
 INSTRUCTIONS = """너는 재활 운동 기록을 쉬운 한국어로 정리해 주는 도우미야.
+- 친근한 해요체(~했어요, ~해 보세요)로 써.
 - 아래 데이터에 있는 숫자만 근거로 써. 데이터에 없는 내용은 지어내지 마.
 - 진단, 병명 추정, 치료 처방은 하지 마.
 - 운동 때문에 통증이 줄었다처럼 원인과 결과를 단정하지 말고, '함께 나타났다'처럼 사실만 써.
@@ -41,20 +42,6 @@ INSTRUCTIONS = """너는 재활 운동 기록을 쉬운 한국어로 정리해 �
 ### 잘한 점
 ### 주의할 점
 ### 다음 주 제안"""
-
-
-def _week_label(week_start):
-    end = week_start + pd.Timedelta(days=6)
-    return f"{week_start:%m/%d}~{end:%m/%d}"
-
-
-def pain_jump_weeks(weeks):
-    """전주보다 평균 통증이 PAIN_JUMP점 이상 오른 주를 찾는다. AI에 맡기지 않고 코드로 계산."""
-    prev = weeks.shift(1)
-    jump = weeks[(weeks["pain"] - prev["pain"]) >= PAIN_JUMP].copy()
-    jump["prev_pain"] = prev.loc[jump.index, "pain"]
-    jump["prev_volume"] = prev.loc[jump.index, "volume"]
-    return jump
 
 
 def build_summary(df):
@@ -76,15 +63,15 @@ def build_summary(df):
     ]
     lines += ["", "[주별] 주 | 운동 일수 | 총 운동량 | 평균 통증(0~10)"]
     lines += [
-        f"{_week_label(r.week)} | {r.days}일간 | {r.volume}회 | {r.pain}점"
+        f"{week_label(r.week)} | {r.days}일간 | {r.volume}회 | {r.pain}점"
         for r in weeks.itertuples()
     ]
     lines += ["", f"[주의 신호] 전주보다 평균 통증이 {PAIN_JUMP:g}점 이상 오른 주"]
     if jumps.empty:
         lines.append("없음")
     lines += [
-        f"{_week_label(r.week)}: 통증 {r.prev_pain}점 → {r.pain}점, "
-        f"운동량 {int(r.prev_volume)}회 → {r.volume}회 ({(r.volume / r.prev_volume - 1) * 100:+.0f}%)"
+        f"{week_label(r.week)}: 통증 {r.prev_pain}점 → {r.pain}점, "
+        f"운동량 {r.prev_volume}회 → {r.volume}회 ({(r.volume / r.prev_volume - 1) * 100:+.0f}%)"
         for r in jumps.itertuples()
     ]
     lines += ["", "[부위별] 부위 | 운동량 | 비중"]
