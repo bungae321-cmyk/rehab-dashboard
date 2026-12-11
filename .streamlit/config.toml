@@ -1,0 +1,16 @@
+# 앱 전체 테마 (색·글꼴·모서리). 이 파일은 키가 없어서 GitHub에 올려도 안전해요.
+[theme]
+base = "light"
+primaryColor = "#3B5BDB"
+backgroundColor = "#F4F5F8"
+secondaryBackgroundColor = "#F7F8FA"
+textColor = "#111827"
+borderColor = "#E6E8EC"
+linkColor = "#3B5BDB"
+font = "Pretendard:https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css, sans-serif"
+headingFontWeights = [700, 700, 700, 700, 700, 700]
+baseRadius = "0.625rem"
+buttonRadius = "0.625rem"
+redColor = "#E03E52"
+blueColor = "#3B5BDB"
+dataframeHeaderBackgroundColor = "#F7F8FA"
